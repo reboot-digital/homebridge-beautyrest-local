@@ -32,7 +32,7 @@ function encode(code) {
 
 // Dependencies and short deadlines can be injected by tests; normal operation uses LAN discovery.
 function createClient({ BonjourClass = Bonjour, connect = createConnection, port = PORT,
-  discoveryMs = 2600, responseMs = 1600, nudgeMs = NUDGE_MS, massageDelayMs = 400,
+  discoveryMs = 10000, responseMs = 1600, nudgeMs = NUDGE_MS, massageDelayMs = 400,
   addressTtlMs = 60000, now = () => performance.now() } = {}) {
   const active = new Set();
   const addresses = new Map();

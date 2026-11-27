@@ -15,7 +15,7 @@ This is the owner-provided Beautyrest Black remote used with the tested split-be
 | I / II short press | Position 1 / Position 2 | Recall only; exact saved positions belong to each base. |
 | SNORE | Snore, added in 1.3.0 | Owner confirmed the expected position and automatic stopping on My Side. |
 | Timer clock / 10, 20, 30 indicators | Massage Timer Cycle, added in 1.3.0 | Owner confirmed native button behavior on My Side. No selected-duration display in HomeKit. |
-| Separate head and foot massage buttons | Massage Toggle | Partial: plugin starts both motors if both are off, otherwise attempts to turn both off. Version 1.5.0 exposes no individual zones or intensity selection. The unreleased working branch adds opt-in zone actions, pending supervised physical validation. |
+| Separate head and foot massage buttons | Massage Toggle | Partial: plugin starts both motors if both are off, otherwise attempts to turn both off. Version 1.5.0 exposes no individual zones or intensity selection. The unreleased working branch adds opt-in combined On/Off and separate head/foot On/Off/Increase/Decrease, owner-confirmed on My Side only on 2026-11-27. Other Side and full intensity boundaries remain unverified. |
 | Hold I / II to save positions | No plugin equivalent | Use the physical remote. The plugin does not overwrite presets. |
 
 ## Save positions for the Apple Home buttons

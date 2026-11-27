@@ -5,7 +5,8 @@
 - Add an explicit discovery/TCP connection check with no command frames and per-side results.
 - Add reviewable support reports using an allowlist that excludes private configuration, identifiers, addresses, custom names and arbitrary errors.
 - Add per-side Essential and All standard control choices, plus accessory-name previews. Changes remain unsaved until the user saves.
-- Add ten opt-in massage actions for explicit On/Off, separate head/foot control and bounded intensity changes. Existing 14-control defaults and accessory identities are preserved. Physical validation is pending.
+- Add ten opt-in massage actions for explicit On/Off, separate head/foot control and bounded intensity changes. Existing 14-control defaults and accessory identities are preserved. All ten actions were owner-confirmed on My Side during supervised testing; Other Side and intensity boundaries remain unverified.
+- Allow up to 10 seconds for address discovery after a supervised check exposed a missed short-window discovery; command retries remain disabled.
 - Keep fixed-duration timer actions deferred; retain the controller-native Timer Cycle.
 
 ## 1.5.0 — 2026-11-23
