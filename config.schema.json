@@ -2,7 +2,7 @@
   "pluginAlias": "BeautyrestLocal",
   "pluginType": "platform",
   "singular": true,
-  "headerDisplay": "Choose up to 14 momentary controls per side. All are enabled by default. To keep controls but hide their main-screen tiles or summaries, adjust Home View and Home Summaries in Apple Home. Off is not the physical bed state.",
+  "headerDisplay": "14 standard momentary controls remain enabled by default. Additional massage actions are optional and need supervised testing. Off is not physical bed state.",
   "schema": {
     "type": "object",
     "properties": {
@@ -48,7 +48,7 @@
             "controls": {
               "title": "Controls in Apple Home",
               "type": "object",
-              "description": "All controls are enabled by default. Turning one off removes its accessory from Apple Home and Siri after restart; affected scenes and automations may need repair if you enable it again. To keep a control but hide its main-screen tile, use Add to Home View in Apple Home instead.",
+              "description": "The original 14 controls stay enabled by default. New massage actions are off by default and require supervised testing. Disabling a control removes its Apple Home accessory after restart and can affect scenes. Use Apple Home display settings to hide tiles instead.",
               "additionalProperties": false,
               "properties": {
                 "light": {
@@ -120,6 +120,56 @@
                   "title": "Massage Timer Cycle",
                   "type": "boolean",
                   "default": true
+                },
+                "massageOn": {
+                  "title": "Massage On (optional; testing required)",
+                  "type": "boolean",
+                  "default": false
+                },
+                "massageOff": {
+                  "title": "Massage Off (optional; testing required)",
+                  "type": "boolean",
+                  "default": false
+                },
+                "headMassageOn": {
+                  "title": "Head Massage On (optional; testing required)",
+                  "type": "boolean",
+                  "default": false
+                },
+                "headMassageOff": {
+                  "title": "Head Massage Off (optional; testing required)",
+                  "type": "boolean",
+                  "default": false
+                },
+                "footMassageOn": {
+                  "title": "Foot Massage On (optional; testing required)",
+                  "type": "boolean",
+                  "default": false
+                },
+                "footMassageOff": {
+                  "title": "Foot Massage Off (optional; testing required)",
+                  "type": "boolean",
+                  "default": false
+                },
+                "headMassageUp": {
+                  "title": "Head Massage Increase (optional; testing required)",
+                  "type": "boolean",
+                  "default": false
+                },
+                "headMassageDown": {
+                  "title": "Head Massage Decrease (optional; testing required)",
+                  "type": "boolean",
+                  "default": false
+                },
+                "footMassageUp": {
+                  "title": "Foot Massage Increase (optional; testing required)",
+                  "type": "boolean",
+                  "default": false
+                },
+                "footMassageDown": {
+                  "title": "Foot Massage Decrease (optional; testing required)",
+                  "type": "boolean",
+                  "default": false
                 }
               }
             }

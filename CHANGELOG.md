@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Add an explicit discovery/TCP connection check with no command frames and per-side results.
+- Add reviewable support reports using an allowlist that excludes private configuration, identifiers, addresses, custom names and arbitrary errors.
+- Add per-side Essential and All standard control choices, plus accessory-name previews. Changes remain unsaved until the user saves.
+- Add ten opt-in massage actions for explicit On/Off, separate head/foot control and bounded intensity changes. Existing 14-control defaults and accessory identities are preserved. Physical validation is pending.
+- Keep fixed-duration timer actions deferred; retain the controller-native Timer Cycle.
+
 ## 1.5.0 — 2026-11-23
 
 - Add a short quick-start guide, supervised-testing precautions and a visible warranty/liability notice linked to the MIT license.

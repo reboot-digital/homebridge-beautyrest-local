@@ -8,4 +8,27 @@
     <small>Discovery order does not identify left/right. Match each ID to its base before using controls. IDs are private; do not include them in public screenshots. Changes are applied only after Save and restart.</small>
   </div>
 </div>
+<div class="card mb-3">
+  <div class="card-body">
+    <h3 class="h5">Connection and support</h3>
+    <p>With the bed idle, check discovery and TCP connectivity without sending bed commands. A reachable controller does not confirm compatibility or the bed’s physical state.</p>
+    <div class="d-flex flex-wrap" style="gap: .75rem">
+      <button id="check-connections" type="button" class="btn btn-secondary" disabled>Check connections</button>
+      <button id="support" type="button" class="btn btn-secondary" disabled>Prepare support report</button>
+    </div>
+    <div id="connection-results" class="mt-2" role="status" aria-live="polite"></div>
+    <p id="support-status" class="mt-2" role="status" aria-live="polite"></p>
+    <label id="report-label" for="support-report" hidden>Review your support report (controller IDs, addresses and personal names excluded)</label>
+    <textarea id="support-report" class="form-control mb-2" rows="8" readonly hidden></textarea>
+    <button id="copy-report" type="button" class="btn btn-secondary" hidden>Copy report</button>
+  </div>
+</div>
+<div class="card mb-3">
+  <div class="card-body">
+    <h3 class="h5">Choose controls</h3>
+    <p>Keep your current selection or choose a starting set below. Changes wait for Save and restart. Removing controls can break their scenes and automations. To hide tiles without removing controls, use Apple Home display settings.</p>
+    <div id="setup-choices"></div>
+    <p id="setup-status" role="status" aria-live="polite"></p>
+  </div>
+</div>
 <script src="ui.js"></script>

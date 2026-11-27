@@ -23,7 +23,9 @@
     "docs/images/*.jpg",
     "docs/REMOTE-CONTROLS.md",
     "homebridge-ui/",
-    "scripts/discovery.js"
+    "scripts/discovery.js",
+    "controls.js",
+    "diagnostics.js"
   ],
   "engines": {
     "node": "^22.12.0 || ^24.0.0 || ^26.0.0",
@@ -46,7 +48,7 @@
   },
   "scripts": {
     "test": "node --test",
-    "check": "node --check index.js && node --check bed.js && node --check scripts/discover.js && node --check scripts/discovery.js && node --check homebridge-ui/server.js && node --check homebridge-ui/public/ui.js",
+    "check": "node --check index.js && node --check bed.js && node --check scripts/discover.js && node --check scripts/discovery.js && node --check homebridge-ui/server.js && node --check homebridge-ui/public/ui.js && node --check controls.js && node --check diagnostics.js",
     "prepublishOnly": "npm run check && npm test"
   },
   "devDependencies": {

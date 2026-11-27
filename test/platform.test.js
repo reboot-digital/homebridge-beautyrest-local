@@ -27,7 +27,7 @@ async function setup(config = { sides }, send = async () => {}) {
   };
   api.unregisterPlatformAccessories = (plugin, alias, accessories) => removed.push(...accessories);
   api.updatePlatformAccessories = accessories => updated.push(...accessories);
-  const sandbox = { module: { exports: {} }, require: () => ({ COMMANDS, send }), setTimeout };
+  const sandbox = { module: { exports: {} }, require: name => name === './bed' ? { send } : require('../controls'), setTimeout };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../index.js'), 'utf8'), sandbox);
   sandbox.module.exports(api);
   const log = Object.fromEntries(['info','warn','error'].map(level => [level, message => messages.push({ level, message })]));
@@ -148,7 +148,7 @@ test('per-side selections remove only explicitly disabled controls and preserve 
   assert.deepEqual(restore.registered.map(a => a.UUID).sort(), next.removed.map(a => a.UUID).sort());
 });
 
-test('omitted and empty selections enable all controls; all false exposes none without hardware traffic', async () => {
+test('omitted and empty selections enable standard controls; all false exposes none without hardware traffic', async () => {
   const full = await setup({ sides: [{ ...sides[0], controls: {} }] }); full.api.emit('didFinishLaunching');
   assert.equal(full.registered.length, 14);
   let calls = 0;
@@ -171,13 +171,15 @@ test('invalid selections preserve all cached controls instead of silently removi
   }
 });
 
-test('settings GUI offers all known controls, enabled by default and optional', () => {
+test('settings GUI keeps standard defaults and requires opt-in for new massage actions', () => {
   const schema = JSON.parse(fs.readFileSync(path.join(__dirname, '../config.schema.json')));
   const side = schema.schema.properties.sides.items;
   assert.ok(!side.required.includes('controls'));
   assert.deepEqual(Object.keys(side.properties.controls.properties).sort(), Object.keys(COMMANDS).sort());
   for (const property of Object.values(side.properties.controls.properties)) {
-    assert.equal(property.type, 'boolean'); assert.equal(property.default, true);
+    assert.equal(property.type, 'boolean');
+    const key = Object.keys(side.properties.controls.properties).find(key => side.properties.controls.properties[key] === property);
+    assert.equal(property.default, !COMMANDS[key].optional);
   }
 });
 
@@ -216,4 +218,16 @@ test('blank labels keep default names and invalid labels leave cached controls u
     assert.equal(next.registered.length, 0); assert.equal(next.removed.length, 0); assert.equal(next.updated.length, 0);
     assert.ok(next.messages.some(m => m.level === 'error'));
   }
+});
+
+test('new massage controls are opt-in and existing accessory identities survive the upgrade', async () => {
+  const old = await setup(); old.api.emit('didFinishLaunching');
+  const calls = [];
+  const next = await setup({ sides: [{ ...sides[0], controls: { massageOn: true, massageOff: true, headMassageOn: true } }, sides[1]] }, async (id, command) => calls.push([id, command]));
+  for (const accessory of old.registered) next.platform.configureAccessory(accessory);
+  next.api.emit('didFinishLaunching');
+  assert.equal(next.removed.length, 0); assert.equal(next.registered.length, 3); assert.equal(next.updated.length, 0);
+  for (const accessory of old.registered) assert.equal(next.platform.cached.get(accessory.UUID), accessory);
+  await control(next, 'Side A Massage Off').handleSetRequest(true);
+  assert.deepEqual(calls, [[sides[0].id, 'massageOff']]);
 });

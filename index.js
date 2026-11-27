@@ -1,6 +1,7 @@
 'use strict';
 
-const { COMMANDS, send } = require('./bed');
+const { send } = require('./bed');
+const { COMMANDS, enabled } = require('./controls');
 
 const PLUGIN = 'homebridge-beautyrest-local';
 const PLATFORM = 'BeautyrestLocal';
@@ -39,7 +40,7 @@ class BeautyrestLocal {
     for (const [index, side] of sides.entries()) {
       const id = ids[index];
       for (const [command, description] of Object.entries(COMMANDS)) {
-        if (side.controls?.[command] === false) continue;
+        if (!enabled(side, command)) continue;
         const label = command === 'preset1' || command === 'preset2'
           ? side[command + 'Name']?.trim() || description.name : description.name;
         const name = side.name.trim() + ' ' + label;

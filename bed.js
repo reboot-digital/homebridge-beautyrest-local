@@ -10,22 +10,7 @@ const MASSAGE_ZONES = [
   { name: 'foot', up: 0x00000400, down: 0x01000000 },
 ];
 const NUDGE_MS = 650;
-const COMMANDS = Object.freeze({
-  light: { name: 'Bed Light Toggle', code: 0x00020000 },
-  flat: { name: 'Flat', code: 0x08000000 },
-  zeroG: { name: 'Zero G', code: 0x00001000 },
-  snore: { name: 'Snore', code: 0x00008000 },
-  preset1: { name: 'Position 1', code: 0x00002000 },
-  preset2: { name: 'Position 2', code: 0x00004000 },
-  headUp: { name: 'Head Up', code: 0x00000001, nudge: true },
-  headDown: { name: 'Head Down', code: 0x00000002, nudge: true },
-  feetUp: { name: 'Feet Up', code: 0x00000004, nudge: true },
-  feetDown: { name: 'Feet Down', code: 0x00000008, nudge: true },
-  lumbarUp: { name: 'Lumbar Up', code: 0x00000040, nudge: true },
-  lumbarDown: { name: 'Lumbar Down', code: 0x00000080, nudge: true },
-  massage: { name: 'Massage Toggle' },
-  massageTimer: { name: 'Massage Timer Cycle', code: 0x00000200 },
-});
+const { COMMANDS } = require('./controls');
 
 function controllerId(service) {
   try {
@@ -141,14 +126,19 @@ function createClient({ BonjourClass = Bonjour, connect = createConnection, port
 
   function massageState(status) {
     if (status.length !== 27) throw new Error('Unrecognized massage status frame');
-    return { head: status[11] & 0x0f, foot: status[12] };
+    const state = { head: status[11] & 0x0f, foot: status[12] };
+    if (state.head > 6 || state.foot > 6) throw new Error('Unrecognized massage intensity');
+    return state;
   }
 
-  async function toggleMassage(address) {
+  async function setMassage(address, action = { target: 'toggle' }) {
     let state = massageState(await exchange(address, RELEASE));
-    const turnOn = !state.head && !state.foot;
-    for (const zone of MASSAGE_ZONES) {
-      const targetReached = () => turnOn ? state[zone.name] > 0 : state[zone.name] === 0;
+    const target = action.target === 'toggle' ? (!state.head && !state.foot ? 'on' : 'off') : action.target;
+    for (const zone of MASSAGE_ZONES.filter(zone => !action.zone || action.zone === zone.name)) {
+      const initial = state[zone.name];
+      const turnOn = target === 'on' || target === 'up';
+      const targetReached = () => target === 'on' ? state[zone.name] > 0 : target === 'off' ? state[zone.name] === 0
+        : target === 'up' ? state[zone.name] >= Math.min(6, initial + 1) : state[zone.name] <= Math.max(0, initial - 1);
       for (let step = 0; step < 6 && !targetReached(); step++) {
         const previous = state[zone.name];
         await exchange(address, turnOn ? zone.up : zone.down);
@@ -171,7 +161,7 @@ function createClient({ BonjourClass = Bonjour, connect = createConnection, port
     active.add(id);
     try {
       const address = await discover(id);
-      if (command === 'massage') return await toggleMassage(address);
+      if (command === 'massage' || COMMANDS[command].massage) return await setMassage(address, COMMANDS[command].massage);
       const { code, nudge } = COMMANDS[command];
       try {
         await exchange(address, code, nudge ? nudgeMs : 0);

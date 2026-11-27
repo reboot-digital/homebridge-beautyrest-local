@@ -98,7 +98,7 @@ test('successful commands reuse discovery; failure invalidates for the next requ
   assert.equal(frames.length, 4);
 });
 test('all fourteen controls retain known protocol codes and frame checksums', () => {
-  assert.equal(Object.keys(COMMANDS).length, 14);
+  assert.equal(Object.values(COMMANDS).filter(command => !command.optional).length, 14);
   assert.equal(encode(COMMANDS.headUp.code).toString('hex'), 'aa03000a00040101000000f9f355');
   assert.equal(encode(COMMANDS.flat.code).readUInt32LE(7), 0x08000000);
   assert.equal(COMMANDS.preset1.name, 'Position 1');
@@ -179,4 +179,51 @@ test('failed Snore and timer commands report failure without repeating the actio
     await assert.rejects(client.send(ID, command));
     assert.equal(frames.length, 1);
   }
+});
+
+test('explicit massage On and Off are idempotent and zone controls leave the other motor unchanged', async t => {
+  let head = 3, foot = 0;
+  const { client, frames } = await controller(t, (socket, code) => {
+    const before = status(head, foot);
+    if (code === 0x800) head = Math.min(6, head + 1);
+    if (code === 0x400) foot = Math.min(6, foot + 1);
+    if (code === 0x800000) head = Math.max(0, head - 1);
+    if (code === 0x1000000) foot = Math.max(0, foot - 1);
+    socket.write(before);
+  });
+  await client.send(ID, 'massageOn'); assert.deepEqual([head, foot], [3, 1]);
+  const before = frames.length; await client.send(ID, 'massageOn'); assert.equal(frames.length - before, 1);
+  await client.send(ID, 'headMassageOff'); assert.deepEqual([head, foot], [0, 1]);
+  await client.send(ID, 'headMassageOn'); assert.deepEqual([head, foot], [1, 1]);
+  await client.send(ID, 'headMassageUp'); assert.deepEqual([head, foot], [2, 1]);
+  await client.send(ID, 'footMassageUp'); assert.deepEqual([head, foot], [2, 2]);
+  await client.send(ID, 'headMassageDown'); assert.deepEqual([head, foot], [1, 2]);
+  await client.send(ID, 'footMassageDown'); assert.deepEqual([head, foot], [1, 1]);
+  await client.send(ID, 'footMassageOff'); assert.deepEqual([head, foot], [1, 0]);
+  await client.send(ID, 'footMassageOn'); assert.deepEqual([head, foot], [1, 1]);
+  await client.send(ID, 'massageOff'); assert.deepEqual([head, foot], [0, 0]);
+  const off = frames.length; await client.send(ID, 'massageOff'); assert.equal(frames.length - off, 1);
+  head = 6; await client.send(ID, 'headMassageUp'); assert.equal(head, 6);
+  head = 0; await client.send(ID, 'headMassageDown'); assert.equal(head, 0);
+});
+test('unsupported massage state and lost replies fail without replaying a zone command', async t => {
+  const invalid = await controller(t, socket => socket.write(status(7, 0)));
+  await assert.rejects(invalid.client.send(ID, 'massageOn'), /Unrecognized/);
+  assert.deepEqual(invalid.frames.map(frame => frame.code), [0]);
+  const lost = await controller(t, (socket, code) => code === 0 ? socket.write(status()) : socket.destroy());
+  await assert.rejects(lost.client.send(ID, 'headMassageOn'));
+  assert.deepEqual(lost.frames.map(frame => frame.code), [0, 0x800]);
+});
+
+test('massage activation and one-step adjustment accept non-linear intensity steps within the known range', async t => {
+  let head = 0;
+  const { client, frames } = await controller(t, (socket, code) => {
+    const previous = status(head, 0);
+    if (code === 0x800) head = head === 0 ? 3 : 6;
+    socket.write(previous);
+  });
+  await client.send(ID, 'headMassageOn'); assert.equal(head, 3);
+  const before = frames.length;
+  await client.send(ID, 'headMassageUp'); assert.equal(head, 6);
+  assert.deepEqual(frames.slice(before).map(frame => frame.code), [0, 0x800, 0]);
 });

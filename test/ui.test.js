@@ -73,3 +73,43 @@ test('empty and failed scans keep manual settings available and allow retry', as
     await f.scan(); assert.equal(f.state().scans, 2);
   }
 });
+
+test('setup choices stage six or fourteen controls, preserve other settings and preview custom labels', async t => {
+  const f = await setup([{ platform: 'BeautyrestLocal', _bridge: { username: 'placeholder' }, sides: [{ name: 'My Side', id: 'aabbccddeeff', preset1Name: 'Reading', controls: { headMassageOn: true } }] }]);
+  t.after(() => f.dom.window.close());
+  assert.ok(f.document.getElementById('setup-choices').textContent.includes('My Side Reading'));
+  f.document.querySelector('#setup-choices button').click(); await flush();
+  let side = f.state().current[0].sides[0];
+  assert.equal(Object.values(side.controls).filter(Boolean).length, 6); assert.equal(side.id, 'aabbccddeeff');
+  assert.equal(side.preset1Name, 'Reading'); assert.equal(side.controls.headMassageOn, false);
+  assert.equal(f.state().current[0]._bridge.username, 'placeholder');
+  f.document.querySelectorAll('#setup-choices button')[1].click(); await flush();
+  side = f.state().current[0].sides[0]; assert.equal(Object.values(side.controls).filter(Boolean).length, 14);
+  assert.ok(f.document.getElementById('setup-choices').textContent.includes('Preview 14 accessory names'));
+});
+test('connection checks send only controller IDs, sanitize results and invalidate after ID changes', async t => {
+  const f = await setup([{ platform: 'BeautyrestLocal', sides: [{ name: 'PRIVATE NAME', id: 'aabbccddeeff' }] }]); t.after(() => f.dom.window.close());
+  f.hb.request = async (route, payload) => {
+    assert.equal(route, '/check-connections'); assert.deepEqual(copy(payload), { sides: [{ id: 'aabbccddeeff' }] });
+    return [{ side: 1, status: 'reachable', address: '192.0.2.1', message: 'PRIVATE ERROR' }];
+  };
+  f.document.getElementById('check-connections').click(); await flush();
+  const result = f.document.getElementById('connection-results'); assert.ok(result.textContent.includes('Port reachable'));
+  assert.ok(!result.textContent.includes('PRIVATE')); assert.ok(!result.textContent.includes('192.0.2'));
+  f.hb.change({ sides: [{ name: 'Renamed', id: '112233445566' }] }); await flush();
+  assert.ok(result.textContent.includes('Run Check connections again'));
+});
+test('support report can be reviewed, copied manually and is cleared after settings change', async t => {
+  const f = await setup([{ platform: 'BeautyrestLocal', sides: [{ name: 'PRIVATE NAME', id: 'aabbccddeeff' }] }]); t.after(() => f.dom.window.close());
+  f.hb.request = async (route, payload) => {
+    assert.equal(route, '/support-report'); assert.deepEqual(copy(payload.checks), []);
+    return require('../diagnostics').supportReport(payload.sides, payload.checks);
+  };
+  f.document.getElementById('support').click(); await flush();
+  const report = f.document.getElementById('support-report'); assert.equal(report.hidden, false);
+  assert.ok(!report.value.includes('PRIVATE')); assert.ok(!report.value.includes('aabbccddeeff'));
+  f.document.getElementById('copy-report').click(); await flush();
+  assert.ok(f.document.getElementById('support-status').textContent.includes('manually'));
+  f.hb.change({ sides: [{ name: 'My Side', id: 'aabbccddeeff' }] }); await flush();
+  assert.equal(report.hidden, true); assert.equal(report.value, '');
+});
