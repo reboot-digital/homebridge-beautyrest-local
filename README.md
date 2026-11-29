@@ -11,38 +11,26 @@ Built and maintained by **RebootDigital**. This is an independent community proj
 
 [☕ Buy me a coffee](https://buymeacoffee.com/rebootdigital) · [Quick start](#quick-start) · [Compatibility](#compatibility) · [Testing safely](#testing-safely) · [Controls](#controls) · [Troubleshooting](#troubleshooting) · [Report an issue](https://github.com/reboot-digital/homebridge-beautyrest-local/issues)
 
-## Next release — in development, not yet published
-
-The working branch adds the features below. Version 1.5.0 remains the published release.
-
-- **Check connections:** explicitly test local discovery and whether TCP port 5000 accepts a connection. Run checks while the bed is idle. The check sends no command frames, closes its connections, and reports each side separately. Reachability does not establish protocol compatibility, motion, light state or massage state.
-- **Prepare support report:** review and copy plugin/Homebridge/Node/UI versions, platform/architecture, selected controls and the most recent connection-check result. The report excludes controller IDs, IP addresses, side names, preset names, HomeKit data and arbitrary error text. It does not send an issue or message. Changed controller IDs invalidate previous connection results; reports must be prepared again after settings changes.
-- **Setup choices:** explicitly select Essential controls (light, Flat, Zero G, Snore and Position 1/2) or All standard controls (the existing 14). Preview the resulting accessory names, then Save and restart. Applying a choice replaces that side’s control selection, leaves its IDs/names/preset labels intact, and turns optional massage actions off. Removed controls can affect scenes and automations. Opening settings never applies a choice automatically.
-- **Optional massage actions:** Massage On/Off; Head Massage On/Off/Increase/Decrease; Foot Massage On/Off/Increase/Decrease. These are momentary action buttons, not live state switches. On preserves existing nonzero intensity; Off requests zero; Increase/Decrease request one controller step within the observed 0–6 range. The other zone is unchanged for a zone-specific action. Unknown state, unexpected progression or a lost reply returns an error rather than replaying an uncertain command.
-
-**The 10 new massage actions are off by default.** The original 14 controls keep their defaults and identifiers. Enable optional actions individually under Controls in Apple Home, and check them in person on your base with the bed idle and the physical remote available. Massage state reads use the protocol’s RELEASE frame, as the existing toggle does; do not use massage controls during movement.
-
-Supervised testing on **2026-11-27, My Side only** confirmed all ten new actions: combined On/Off and separate head/foot On/Off/Increase/Decrease. Repeating combined On preserved the running intensities. The owner confirmed that the other zone remained off during separate-zone tests and that Other Side stayed unchanged. Both massage motors were off at the end. These checks exercised the working branch’s transport directly; no live Homebridge update or new Apple Home tile testing was performed.
-
-The first Head Decrease attempt reported an error with an uncertain physical result; a later supervised attempt returned a lower intensity and the owner confirmed it felt weaker. No uncertain command was automatically replayed. One short discovery attempt also timed out before sending a command; a command-free longer scan found the controller, and subsequent tests used a 10-second discovery window. The working branch now allows the same 10-second window for address discovery. This provides more time for advertisements; it does not resolve multicast/network isolation problems.
-
-The second base, full intensity range/boundaries and fixed timer selection/expiry remain physically unverified.
-
-Optional control keys: `massageOn`, `massageOff`, `headMassageOn`, `headMassageOff`, `headMassageUp`, `headMassageDown`, `footMassageOn`, `footMassageOff`, `footMassageUp`, `footMassageDown`.
-
-**Timers:** the existing Massage Timer Cycle continues to request the controller’s native timer selection. Fixed 10/20/30-minute actions remain deferred until exact selection and expiry can be verified on the hardware. A Homebridge-hosted countdown would depend on host uptime and network access, so it is not being added as a substitute for the bed’s timer.
-
 ## Quick start
 
-**For compatible Wi-Fi bases; check [compatibility](#compatibility) first.** These steps apply to version 1.5.0 or later.
+**For compatible Wi-Fi bases; check [compatibility](#compatibility) first.** These steps apply to version 1.6.0 or later.
 
 1. **Connect the bed to Wi-Fi** using its normal manufacturer app.
 2. **Install the plugin:** in Homebridge UI → Plugins, search for `homebridge-beautyrest-local`, install **Beautyrest Local** by RebootDigital, and open its settings.
 3. **Find your bases:** click **Discover beds**, then **Use for Side 1** and, if needed, **Use for Side 2**. Match each controller to its physical side; discovery order does not tell you which is which. If discovery finds nothing, use the [controller-ID instructions](#find-your-controller-ids).
-4. **Name and save:** use short names such as **My Side / Other Side** or **His Side / Her Side**. Leave all controls enabled to start, then **Save and restart Homebridge**.
+4. **Name and save:** use short names such as **My Side / Other Side** or **His Side / Her Side**. Keep the 14 standard controls enabled to start; the new optional massage actions stay off. Then **Save and restart Homebridge**.
 5. **Open Apple Home:** if Homebridge is already paired, the controls appear without pairing again. For a new Homebridge setup or newly created child bridge, follow Homebridge UI’s pairing instructions once. Put the controls in a bed room, then follow [Testing safely](#testing-safely) before trying a button.
 
 Want a **Reading** or **Lounge** button? [Save the position with the physical remote](#set-your-saved-positions), then give its Position 1 or Position 2 control a matching name in plugin settings. To reduce clutter, see [Keep Apple Home uncluttered](#keep-apple-home-uncluttered).
+
+## New in 1.6.0
+
+- Optional combined and separate-zone massage actions, including intensity steps.
+- Per-side Essential/All standard selections and an accessory-name preview.
+- A command-free connection check and a reviewable, sanitized support report in settings.
+- Up to 10 seconds for address discovery, with existing accessory identities preserved.
+
+[Enable the new massage actions](#optional-massage-actions) or [check your connection](#connection-check-and-support-report). Existing selections stay intact when updating.
 
 ## In Apple Home
 
@@ -109,7 +97,7 @@ If a broad search finds no results, use the full package name above.
 On the Homebridge host, use your installation’s normal permissions:
 
 ```sh
-npm install -g homebridge-beautyrest-local@1.5.0
+npm install -g homebridge-beautyrest-local@1.6.0
 ```
 
 ### Manual download
@@ -117,7 +105,7 @@ npm install -g homebridge-beautyrest-local@1.5.0
 Download the `.tgz` package from [Releases](https://github.com/reboot-digital/homebridge-beautyrest-local/releases), then install it on the Homebridge host:
 
 ```sh
-npm install -g ./homebridge-beautyrest-local-1.5.0.tgz
+npm install -g ./homebridge-beautyrest-local-1.6.0.tgz
 ```
 
 Configure and restart Homebridge. Install only one copy of the plugin.
@@ -167,7 +155,7 @@ Example platform entry for `config.json` (replace both example IDs):
 
 These IDs are placeholders. Add this object to your existing `platforms` array; do not replace your full Homebridge configuration. For one base, keep just one side entry. Names must be nonempty and controller IDs unique.
 
-With all controls enabled, the plugin creates **14 switch accessories per side**, for 14 or 28 controls total. Move them to a dedicated room, such as **ErgoBed**, in Apple Home. Accessory identities are based on controller ID and command, so changing a side name keeps their identifiers. Apple Home can retain names you have customized there.
+By default, the plugin creates **14 switch accessories per side**, for 14 or 28 standard controls total. Enabling all ten optional massage actions gives up to **24 per side** (48 for two sides). Move them to a dedicated room, such as **ErgoBed**, in Apple Home. Accessory identities are based on controller ID and command, so changing a side name keeps their identifiers. Apple Home can retain names you have customized there.
 
 ### Custom preset labels
 
@@ -195,17 +183,50 @@ For independently controlled split bases, repeat separately with each base’s o
 
 ### Choose which controls appear
 
-In Homebridge UI, open a side’s **Controls in Apple Home** settings and turn off any controls you do not want. Save and restart Homebridge. Each side can have a different selection. **All controls stay enabled by default**, including when updating an existing setup.
+In Homebridge UI, open a side’s **Controls in Apple Home** settings and turn off any controls you do not want. Save and restart Homebridge. Each side can have a different selection. **The original 14 controls stay enabled by default**, including when updating an existing setup. The ten new massage actions are **off by default**; enable only the ones you want.
 
-For JSON configuration, add a `controls` object to the relevant side. Only explicitly `false` controls are disabled; omitted controls stay enabled:
+For JSON configuration, add a `controls` object to the relevant side. Omitted standard controls stay enabled; explicitly `false` disables them. Optional massage actions require an explicit `true`:
 
 ```json
 { "name": "My Side", "id": "aabbccddeeff", "controls": { "massage": false, "massageTimer": false } }
 ```
 
-Control keys: `light`, `flat`, `zeroG`, `snore`, `preset1`, `preset2`, `headUp`, `headDown`, `feetUp`, `feetDown`, `lumbarUp`, `lumbarDown`, `massage`, `massageTimer`.
+Standard control keys: `light`, `flat`, `zeroG`, `snore`, `preset1`, `preset2`, `headUp`, `headDown`, `feetUp`, `feetDown`, `lumbarUp`, `lumbarDown`, `massage`, `massageTimer`.
 
 Disabling a control removes its accessory from Apple Home and Siri. If a scene or automation uses it, update that scene first. Re-enabling uses the same accessory identifier, but Apple Home may require you to restore its room, name or automation links. Controls that remain enabled keep their existing identities. This setting does not change the bed’s saved presets or physical remote.
+
+### Setup choices and name preview
+
+Above the settings form, choose a starting set for each side:
+
+- **Essential controls (6):** Bed Light Toggle, Flat, Zero G, Snore, Position 1 and Position 2.
+- **All standard controls (14):** all original controls, with optional massage actions off.
+
+These buttons replace that side’s control selection. They keep its controller ID, side name and preset labels. Review **Preview accessory names**, then adjust individual controls in the form before saving. Nothing is saved until you press **Save**; restart Homebridge to apply the changes. Removing a control can affect its scenes and automations. Opening settings never changes a selection automatically.
+
+### Optional massage actions
+
+In **Controls in Apple Home**, enable the desired optional actions for each side, then **Save and restart Homebridge**:
+
+| Action | What it does | JSON key |
+| --- | --- | --- |
+| Massage On / Off | Starts both motors if needed, preserving existing nonzero intensities, or requests both off. | `massageOn` / `massageOff` |
+| Head Massage On / Off | Starts or stops only the head motor. | `headMassageOn` / `headMassageOff` |
+| Foot Massage On / Off | Starts or stops only the foot motor. | `footMassageOn` / `footMassageOff` |
+| Head Massage Increase / Decrease | Requests one controller step for the head motor. | `headMassageUp` / `headMassageDown` |
+| Foot Massage Increase / Decrease | Requests one controller step for the foot motor. | `footMassageUp` / `footMassageDown` |
+
+For example, enable combined On/Off while keeping the other defaults:
+
+```json
+{ "name": "My Side", "id": "aabbccddeeff", "controls": { "massageOn": true, "massageOff": true } }
+```
+
+These remain **momentary action buttons**, not live status switches. Repeating On preserves a motor that is already running; Off requests zero intensity. The other zone is unchanged by a zone-specific action. Intensity adjustments stay within the recognized 0–6 status range, and the plugin fails rather than repeating an uncertain command after an error.
+
+Use massage controls with the bed idle and the physical remote available. Their status reads use the controller’s RELEASE frame, as the existing toggle does, so avoid using them during bed movement. Check each enabled action in person on your own base. All ten were owner-confirmed on **My Side only** on 2026-11-27; Other Side, the full intensity range/boundaries and other controller models remain unverified. See [physical validation details](docs/REMOTE-CONTROLS.md#massage-validation-in-160).
+
+The existing **Massage Timer Cycle** still advances the bed’s native timer. Exact 10/20/30-minute selection, remaining duration and full timed expiry are unverified, so fixed-duration buttons are not offered.
 
 ### Keep Apple Home uncluttered
 
@@ -242,9 +263,21 @@ Position and Flat/Zero G commands ask the base to run its own movement routine. 
 
 Because the controls are switches, Siri requests take the form **“Turn on My Side Flat.”** For a more natural phrase, create an Apple Home scene called **Bed Flat** that turns on the desired Flat switch(es), then say **“Set Bed Flat.”**
 
-Use explicit positions for predictable scenes. Light and massage are toggles: repeating a scene containing them can reverse the previous result. Massage Timer Cycle also advances a selection, so it is best used as a button; HomeKit does not show the selected timer duration. Turning a switch Off does not send a bed command. Avoid unattended or repeating movement automations.
+Use explicit positions for predictable scenes. The original light and Massage Toggle controls are toggles: repeating a scene containing them can reverse the previous result. Massage Timer Cycle also advances a selection, so it is best used as a button; HomeKit does not show the selected timer duration. For predictable massage scenes, enable the optional Massage On/Off actions and turn on the appropriate action switch. Turning any action switch Off does not send a bed command. Avoid unattended or repeating movement automations.
 
 ## Troubleshooting
+
+### Connection check and support report
+
+In plugin settings, with the bed idle:
+
+1. Click **Check connections**. The plugin checks discovery and whether each configured controller accepts a TCP connection on port 5000. It sends no bed command frames and closes the connections. A reachable port does not establish protocol compatibility or show the bed’s physical state.
+2. For a discovery failure, check power/Wi-Fi and multicast access. For a discovered but unreachable controller, check network isolation and TCP connectivity. An invalid ID needs correction in the form. The check uses current form values; it does not save them.
+3. Click **Prepare support report**, review it, then **Copy report**. If copying is blocked, select and copy the report manually. Include it with your model/app information in a [support issue](https://github.com/reboot-digital/homebridge-beautyrest-local/issues).
+
+The report includes plugin/Homebridge/Node/UI versions (or `unknown` if unavailable), OS/architecture, selected controls and the latest connection-check results. It excludes controller IDs, IP addresses, side/preset names, HomeKit data and arbitrary error messages. It does not submit an issue or send a message. Changing controller IDs invalidates connection results; prepare a fresh report after settings changes.
+
+### Common issues
 
 | Symptom | Check |
 | --- | --- |
@@ -262,7 +295,7 @@ If movement does not stop as expected, use the physical remote and stop testing.
 
 ## Privacy and networking
 
-No telemetry, analytics, external API, cloud login, or subscription is used by the plugin. Runtime traffic consists of local mDNS discovery and TCP commands/status replies. Package installation and updates use npm/GitHub as usual. Controller IDs remain in your local Homebridge configuration and accessory serial numbers.
+No telemetry, analytics, external API, cloud login, or subscription is used by the plugin. Runtime traffic consists of local mDNS discovery and TCP commands/status replies, plus command-free TCP reachability checks when requested in settings. Package installation and updates use npm/GitHub as usual. Controller IDs remain in your local Homebridge configuration and accessory serial numbers.
 
 The controller protocol is unencrypted and the plugin adds no controller authentication. Use a trusted home network. Do not forward TCP port 5000 or expose Homebridge/controller services to the public internet.
 

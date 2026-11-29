@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.6.0 — 2026-11-29
 
 - Add an explicit discovery/TCP connection check with no command frames and per-side results.
 - Add reviewable support reports using an allowlist that excludes private configuration, identifiers, addresses, custom names and arbitrary errors.
