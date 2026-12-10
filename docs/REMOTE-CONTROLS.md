@@ -20,9 +20,19 @@ This is the owner-provided Beautyrest Black remote used with the tested split-be
 
 ## Save positions for the Apple Home buttons
 
-Follow the [remote preset setup instructions in the README](../README.md#set-your-saved-positions). For the pictured remote, save I for Position 1 and II for Position 2 on the intended base, verify recall using the remote, then test the corresponding Apple Home button in person. The README links the manufacturer’s model-specific procedure; other remotes can differ. Saving replaces the previous preset, while a custom plugin label only changes its name.
+Follow the [remote preset setup instructions in the README](../README.md#set-your-saved-positions). On the pictured remote, move head/feet to the desired position, then hold I for Position 1 or II for Position 2 until the lights at the top cycle; release to save. That light-cycle confirmation was owner-reported on 2026-12-10. Verify recall using the remote, then test the corresponding Apple Home button in person. The README links the manufacturer’s model-specific procedure; other remotes can differ. Saving replaces the previous preset, while a custom plugin label only changes its name.
 
 Read [Testing safely](../README.md#testing-safely) before operating the base. The software’s [use-at-your-own-risk notice and license terms](../README.md#use-at-your-own-risk) also apply.
+
+### Optional experimental lumbar support
+
+The tested base’s native I/II memories do not retain lumbar position. [Preset lumbar assist](../README.md#optional-experimental-lumbar-support-for-saved-positions) is an opt-in, approximate timing feature, not a new native memory command. It lowers lumbar for a calibrated full-travel duration, raises it for that preset’s chosen duration, then recalls I or II. It preserves the existing accessory identifiers and does not overwrite head/feet presets.
+
+On 2026-12-10, the owner moved My Side lumbar through several positions while a private helper captured 20 idle status replies. No usable lumbar position or endpoint reading was established. Subsequent supervised tests confirmed repeated 2-second raises from fully lowered, a 9.5-second full lowering, and lumbar-first/Position-1-last sequences with 2-second and 4.6-second raises. The owner confirmed correct head/feet pose and lumbar support, stopped movement and Other Side unchanged. The 4.6-second setting was perceived as approximately halfway support; it is not sensor-measured 50% travel.
+
+During one staged test, two JavaScript discovery attempts failed before movement. Native macOS mDNS resolved the controller by its exact TXT ID. A later combined attempt also stopped at discovery before a refreshed browse succeeded. This does not establish a permanent discovery fix. The production change refreshes queries only within the same bounded window; no uncertain movement is retried.
+
+These tests used a private supervised helper, not a live Homebridge upgrade. Position 2, Other Side, other models, long-term repeatability and cancellation on real hardware remain unverified. The public implementation is covered by loopback transport and Homebridge/HAP tests for sequencing, cancellation, shutdown, error abort and identity preservation.
 
 ## Timer behavior
 

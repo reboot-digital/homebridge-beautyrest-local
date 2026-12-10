@@ -27,7 +27,7 @@ async function setup(config = { sides }, send = async () => {}) {
   };
   api.unregisterPlatformAccessories = (plugin, alias, accessories) => removed.push(...accessories);
   api.updatePlatformAccessories = accessories => updated.push(...accessories);
-  const sandbox = { module: { exports: {} }, require: name => name === './bed' ? { send } : require('../controls'), setTimeout };
+  const sandbox = { module: { exports: {} }, require: name => name === './bed' ? { send } : require('../controls'), setTimeout, AbortController };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../index.js'), 'utf8'), sandbox);
   sandbox.module.exports(api);
   const log = Object.fromEntries(['info','warn','error'].map(level => [level, message => messages.push({ level, message })]));
@@ -230,4 +230,64 @@ test('new massage controls are opt-in and existing accessory identities survive 
   for (const accessory of old.registered) assert.equal(next.platform.cached.get(accessory.UUID), accessory);
   await control(next, 'Side A Massage Off').handleSetRequest(true);
   assert.deepEqual(calls, [[sides[0].id, 'massageOff']]);
+});
+
+test('lumbar assist is opt-in, preserves existing UUIDs and allows cancellation without a long HomeKit write', async () => {
+  const old = await setup(); old.api.emit('didFinishLaunching');
+  const calls = [];
+  const f = await setup({ sides: [{ ...sides[0], lumbarAssist: { resetSeconds: 9.5, preset1: { enabled: true, raiseSeconds: 4.6 } } }, sides[1]] }, (id, command, options) => {
+    calls.push({ id, command, options });
+    return new Promise((resolve, reject) => options.signal.addEventListener('abort', () => reject(new Error('cancelled')), { once: true }));
+  });
+  for (const accessory of old.registered) f.platform.configureAccessory(accessory);
+  f.api.emit('didFinishLaunching');
+  assert.equal(f.registered.length, 0); assert.equal(f.removed.length, 0);
+  const accessory = old.registered.find(a => a.displayName === 'Side A Position 1');
+  const on = accessory.getService(f.api.hap.Service.Switch).getCharacteristic(f.api.hap.Characteristic.On);
+  await on.handleSetRequest(true);
+  assert.equal(await on.handleGetRequest(), true);
+  assert.equal(f.platform.active.has(sides[0].id), true);
+  assert.deepEqual(calls[0].options.lumbarAssist, { resetMs: 9500, raiseMs: 4600 });
+  assert.equal(calls[0].command, 'preset1');
+  await on.handleSetRequest(false); await delay(480);
+  assert.equal(await on.handleGetRequest(), false);
+  assert.equal(calls[0].options.signal.aborted, true);
+  assert.equal(f.platform.active.size, 0);
+});
+
+test('assisted preset completes in background, resets and logs failures without private data', async () => {
+  let finish;
+  const f = await setup({ sides: [{ ...sides[0], lumbarAssist: { resetSeconds: 9.5, preset1: { enabled: true, raiseSeconds: 4.6 } } }] }, () => new Promise((resolve, reject) => { finish = reject; }));
+  f.api.emit('didFinishLaunching');
+  const on = control(f, 'Side A Position 1'); await on.handleSetRequest(true);
+  finish(new Error('private address 192.0.2.1')); await delay(480);
+  assert.equal(await on.handleGetRequest(), false); assert.equal(f.platform.active.size, 0);
+  assert.ok(f.messages.some(m => m.level === 'warn'));
+  assert.ok(!JSON.stringify(f.messages).includes('192.0.2.1'));
+});
+
+test('invalid lumbar settings preserve cached accessories instead of silently dropping or moving controls', async () => {
+  const old = await setup(); old.api.emit('didFinishLaunching');
+  for (const lumbarAssist of [null, [], false, { unknown: 1 }, { resetSeconds: '9.5' }, { resetSeconds: 31 }, { preset1: { enabled: true, raiseSeconds: 2 } }, { resetSeconds: 9.5, preset1: { enabled: true } }, { resetSeconds: 9.5, preset1: { enabled: true, raiseSeconds: 0.01 } }, { preset1: { enabled: 'true' } }]) {
+    const f = await setup({ sides: [{ ...sides[0], lumbarAssist }] }, () => { throw new Error('Must not send'); });
+    for (const accessory of old.registered) f.platform.configureAccessory(accessory);
+    f.api.emit('didFinishLaunching');
+    assert.equal(f.registered.length, 0); assert.equal(f.removed.length, 0);
+    assert.ok(f.messages.some(m => m.level === 'error'));
+  }
+});
+
+test('shutdown cancels active lumbar work and preserves other-side operation', async () => {
+  const calls=[];
+  const f = await setup({ sides: [{ ...sides[0], lumbarAssist: { resetSeconds: 9.5, preset1: { enabled: true, raiseSeconds: 4.6 } } }, sides[1]] }, (id, command, options) => {
+    calls.push({ id, command, options });
+    return options ? new Promise((resolve,reject)=>options.signal.addEventListener('abort',()=>reject(new Error('cancelled')),{once:true})) : Promise.resolve();
+  });
+  f.api.emit('didFinishLaunching');
+  await control(f,'Side A Position 1').handleSetRequest(true);
+  await control(f,'Side B Flat').handleSetRequest(true);
+  assert.equal(calls.length,2); assert.equal(calls[1].command,'flat');
+  f.api.emit('shutdown'); await delay(480);
+  assert.equal(calls[0].options.signal.aborted,true);
+  assert.equal(f.platform.assists.size,0); assert.equal(f.platform.active.size,0);
 });

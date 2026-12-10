@@ -1,6 +1,7 @@
 'use strict';
 const { createScanner } = require('../scripts/discovery');
 const { createDiagnostics, supportReport } = require('../diagnostics');
+const { validLumbarAssist } = require('../controls');
 
 (async () => {
   const { HomebridgePluginUiServer, RequestError } = await import('@homebridge/plugin-ui-utils');
@@ -13,6 +14,11 @@ const { createDiagnostics, supportReport } = require('../diagnostics');
         catch { throw new RequestError('Discovery failed. Check bed Wi-Fi and multicast access.', { status: 503 }); }
       });
       const diagnostics = createDiagnostics();
+      this.onRequest('/validate-lumbar', async payload => {
+        const sides = Array.isArray(payload?.sides) ? payload.sides.slice(0, 2) : [];
+        const invalidSides = sides.flatMap((side, index) => validLumbarAssist(side?.lumbarAssist) ? [] : [index + 1]);
+        return { valid: invalidSides.length === 0, invalidSides };
+      });
       this.onRequest('/check-connections', async payload => {
         try { return await diagnostics.check(payload?.sides); }
         catch { throw new RequestError('Configure one or two bed sides before checking connections.', { status: 400 }); }

@@ -10,7 +10,7 @@ const copy = data => JSON.parse(JSON.stringify(data));
 async function flush() { for (let i = 0; i < 5; i++) await new Promise(resolve => setImmediate(resolve)); }
 async function setup(configs = [], found = [{ id: 'aabbccddeeff' }]) {
   const dom = new JSDOM(html, { runScripts: 'outside-only' });
-  let current = copy(configs), updates = 0, scans = 0;
+  let current = copy(configs), updates = 0, scans = 0, saveDisabled = false;
   const events = {};
   const hb = {
     getPluginConfig: async () => copy(current),
@@ -18,14 +18,16 @@ async function setup(configs = [], found = [{ id: 'aabbccddeeff' }]) {
     getPluginConfigSchema: async () => JSON.parse(fs.readFileSync(path.join(__dirname, '../config.schema.json'), 'utf8')),
     createForm: () => ({ end() {}, onChange(callback) { hb.change = callback; } }),
     addEventListener: (name, callback) => { events[name] = callback; },
-    request: async route => { assert.equal(route, '/discover'); scans++; if (found instanceof Error) throw found; return found; },
+    enableSaveButton: () => { saveDisabled = false; },
+    disableSaveButton: () => { saveDisabled = true; },
+    request: async (route, payload) => { if (route === '/validate-lumbar') return { valid: payload.sides.every(side => require('../controls').validLumbarAssist(side.lumbarAssist)) }; assert.equal(route, '/discover'); scans++; if (found instanceof Error) throw found; return found; },
     savePluginConfig: () => { throw new Error('Settings must not be auto-saved'); },
   };
   dom.window.homebridge = hb; await dom.window.eval(script);
   assert.equal(dom.window.document.getElementById('discover').disabled, true);
   events.ready(); await flush();
   const document = dom.window.document;
-  return { dom, document, hb, state: () => ({ current, updates, scans }), edit: data => { current = copy(data); }, scan: async () => { document.getElementById('discover').click(); await flush(); } };
+  return { dom, document, hb, state: () => ({ current, updates, scans, saveDisabled }), edit: data => { current = copy(data); }, scan: async () => { document.getElementById('discover').click(); await flush(); } };
 }
 test('discovery fills empty sides without saving, replacing controllers or duplicating IDs', async t => {
   const f = await setup([], [{ id: 'aabbccddeeff' }, { id: '112233445566' }]); t.after(() => f.dom.window.close());
@@ -112,4 +114,34 @@ test('support report can be reviewed, copied manually and is cleared after setti
   assert.ok(f.document.getElementById('support-status').textContent.includes('manually'));
   f.hb.change({ sides: [{ name: 'My Side', id: 'aabbccddeeff' }] }); await flush();
   assert.equal(report.hidden, true); assert.equal(report.value, '');
+});
+
+test('settings explain optional experimental lumbar recall and preserve per-preset calibration through profiles', async t => {
+  const lumbarAssist = { resetSeconds: 9.5, preset1: { enabled: true, raiseSeconds: 4.6 }, preset2: { enabled: false } };
+  const f = await setup([{ platform: 'BeautyrestLocal', sides: [{ name: 'My Side', id: 'aabbccddeeff', lumbarAssist }] }]);
+  t.after(() => f.dom.window.close());
+  assert.ok(f.document.body.textContent.includes('Set up lumbar assist — optional and experimental'));
+  assert.ok(f.document.body.textContent.includes('do not save lumbar position'));
+  assert.ok(f.document.body.textContent.includes('Leave it off'));
+  assert.ok(f.document.body.textContent.includes('Enter seconds, not a percentage'));
+  f.document.querySelector('#setup-choices button').click(); await flush();
+  assert.deepEqual(f.state().current[0].sides[0].lumbarAssist, lumbarAssist);
+  const schema = await f.hb.getPluginConfigSchema();
+  const options = schema.schema.properties.sides.items.properties.lumbarAssist.properties;
+  assert.equal(options.preset1.properties.enabled.default, false);
+  assert.equal(options.preset2.properties.enabled.default, false);
+  assert.equal(options.resetSeconds.default, undefined);
+  assert.equal(options.preset1.properties.raiseSeconds.default, undefined);
+});
+
+test('missing lumbar calibration disables Save and completing it enables Save again', async t => {
+  const f=await setup([{platform:'BeautyrestLocal',sides:[{name:'My Side',id:'aabbccddeeff'}]}]);t.after(()=>f.dom.window.close());
+  const side={name:'My Side',id:'aabbccddeeff',lumbarAssist:{preset1:{enabled:true}}};
+  f.hb.change({sides:[side]});await flush();
+  assert.equal(f.state().saveDisabled,true);
+  assert.ok(f.document.getElementById('lumbar-validation').textContent.includes('Complete lumbar calibration'));
+  side.lumbarAssist.resetSeconds=9.5;side.lumbarAssist.preset1.raiseSeconds=4.6;
+  f.hb.change({sides:[side]});await flush();
+  assert.equal(f.state().saveDisabled,false);
+  assert.equal(f.document.getElementById('lumbar-validation').textContent,'');
 });

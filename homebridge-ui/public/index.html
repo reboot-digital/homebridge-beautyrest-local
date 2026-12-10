@@ -31,4 +31,26 @@
     <p id="setup-status" role="status" aria-live="polite"></p>
   </div>
 </div>
+<div class="card mb-3">
+  <div class="card-body">
+    <h3 class="h5">Set up lumbar assist — optional and experimental</h3>
+    <p>Use this if your bed’s memory buttons do not save lumbar position. It adds an approximate lumbar setting to Position 1 or 2 in Apple Home. Leave it off to keep your current setup.</p>
+    <ol>
+      <li><strong>Save your head and feet position.</strong> Move them where you want with the remote. Press and hold I / Position 1 or II / Position 2 until the lights at the top of the remote cycle, then release to save.</li>
+      <li><strong>Measure full lowering time.</strong> Using the remote and a stopwatch, lower lumbar from fully raised to fully lowered, then release. Enter the elapsed seconds plus a small margin in <strong>Full lowering time (seconds)</strong> below.</li>
+      <li><strong>Measure your preferred lumbar setting.</strong> Start fully lowered. Time a raise to the support level you want, then release. Enter those seconds in <strong>Position 1 raise time (seconds)</strong>.</li>
+      <li><strong>Enable Position 1 lumbar assist.</strong> To set up Position 2 as well, repeat step 3 from fully lowered, enter <strong>Position 2 raise time (seconds)</strong>, and enable Position 2.</li>
+      <li><strong>Save, restart, and test.</strong> Save these settings and restart Homebridge. With the area clear and remote ready, press your existing Position 1 or 2 button in Apple Home.</li>
+    </ol>
+    <p>Measure each bed side separately. Enter seconds, not a percentage. A raise time of 0 leaves lumbar fully lowered.</p>
+    <details>
+      <summary>How it works and stopping</summary>
+      <p>The remote-saving procedure above matches the pictured Beautyrest Black remote; other remotes may differ.</p>
+      <p>Each recall lowers lumbar fully, raises it for your chosen time, then recalls the saved head/feet position. It does not change the remote’s memory or measure the actual lumbar position.</p>
+      <p>While lumbar is adjusting, the Apple Home preset button stays On. Turn it Off to cancel. Pressing buttons on the remote does not cancel this timed adjustment.</p>
+      <p>Once head and feet begin moving, use the physical remote to stop them. Test in person; do not schedule unattended movement. A network failure can prevent a stop command from reaching the bed.</p>
+    </details>
+    <p id="lumbar-validation" class="text-danger" role="alert"></p>
+  </div>
+</div>
 <script src="ui.js"></script>

@@ -1,6 +1,6 @@
 {
   "name": "homebridge-beautyrest-local",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Local Apple Home controls for compatible Beautyrest adjustable bases, through Homebridge.",
   "keywords": [
     "homebridge-plugin",
@@ -25,7 +25,8 @@
     "homebridge-ui/",
     "scripts/discovery.js",
     "controls.js",
-    "diagnostics.js"
+    "diagnostics.js",
+    "timed-movement.js"
   ],
   "engines": {
     "node": "^22.12.0 || ^24.0.0 || ^26.0.0",
@@ -48,7 +49,7 @@
   },
   "scripts": {
     "test": "node --test",
-    "check": "node --check index.js && node --check bed.js && node --check scripts/discover.js && node --check scripts/discovery.js && node --check homebridge-ui/server.js && node --check homebridge-ui/public/ui.js && node --check controls.js && node --check diagnostics.js",
+    "check": "node --check index.js && node --check bed.js && node --check scripts/discover.js && node --check scripts/discovery.js && node --check homebridge-ui/server.js && node --check homebridge-ui/public/ui.js && node --check controls.js && node --check diagnostics.js && node --check timed-movement.js",
     "prepublishOnly": "npm run check && npm test"
   },
   "devDependencies": {

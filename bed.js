@@ -11,6 +11,7 @@ const MASSAGE_ZONES = [
 ];
 const NUDGE_MS = 650;
 const { COMMANDS } = require('./controls');
+const { createTimedMover } = require('./timed-movement');
 
 function controllerId(service) {
   try {
@@ -33,11 +34,12 @@ function encode(code) {
 // Dependencies and short deadlines can be injected by tests; normal operation uses LAN discovery.
 function createClient({ BonjourClass = Bonjour, connect = createConnection, port = PORT,
   discoveryMs = 10000, responseMs = 1600, nudgeMs = NUDGE_MS, massageDelayMs = 400,
-  addressTtlMs = 60000, now = () => performance.now() } = {}) {
+  addressTtlMs = 60000, now = () => performance.now(), discoveryRefreshMs = 2000 } = {}) {
   const active = new Set();
   const addresses = new Map();
 
-  function discover(id) {
+  function discover(id, { signal } = {}) {
+    if (signal?.aborted) return Promise.reject(new Error('Bed discovery cancelled'));
     id = id.toLowerCase();
     const cached = addresses.get(id);
     if (cached && cached.expires > now()) return Promise.resolve(cached.address);
@@ -45,13 +47,17 @@ function createClient({ BonjourClass = Bonjour, connect = createConnection, port
     return new Promise((resolve, reject) => {
       let bonjour;
       let browser;
+      let refresh;
       let settled = false;
       const timeout = setTimeout(() => finish(new Error('Bed controller did not answer discovery')), discoveryMs);
+      const cancel = () => finish(new Error('Bed discovery cancelled'));
 
       function finish(error, address) {
         if (settled) return;
         settled = true;
         clearTimeout(timeout);
+        clearInterval(refresh);
+        signal?.removeEventListener('abort', cancel);
         browser?.stop();
         bonjour?.destroy();
         if (error) reject(error);
@@ -62,12 +68,19 @@ function createClient({ BonjourClass = Bonjour, connect = createConnection, port
       }
 
       try {
+        signal?.addEventListener('abort', cancel, { once: true });
+        if (signal?.aborted) return cancel();
         bonjour = new BonjourClass({}, error => queueMicrotask(() => finish(error)));
-        browser = bonjour.find({ type: 'keeson', protocol: 'tcp' }, service => {
+        const found = service => {
           if (service.port !== PORT || controllerId(service) !== id) return;
           const address = service.addresses?.find(isIPv4);
           if (address) queueMicrotask(() => finish(null, address));
-        });
+        };
+        browser = bonjour.find({ type: 'keeson', protocol: 'tcp' }, found);
+        browser.on?.('txt-update', found);
+        browser.on?.('srv-update', found);
+        // Repeat discovery queries within the same deadline, never motor commands.
+        refresh = setInterval(() => { try { browser.update?.(); } catch (error) { finish(error); } }, discoveryRefreshMs);
       } catch (error) {
         finish(error);
       }
@@ -153,14 +166,32 @@ function createClient({ BonjourClass = Bonjour, connect = createConnection, port
     }
   }
 
-  async function send(id, command) {
+  const timedLumbar = createTimedMover({ connect, encode, port, responseMs,
+    release: address => exchange(address, RELEASE) });
+
+  async function send(id, command, { lumbarAssist, signal } = {}) {
     if (typeof id !== 'string' || !/^[0-9a-f]{12}$/i.test(id)) throw new Error('Invalid controller ID');
     id = id.toLowerCase();
     if (!Object.hasOwn(COMMANDS, command)) throw new Error('Unknown bed command');
+    if (lumbarAssist && (!['preset1', 'preset2'].includes(command) ||
+        !Number.isInteger(lumbarAssist.resetMs) || lumbarAssist.resetMs < 100 || lumbarAssist.resetMs > 30000 ||
+        !Number.isInteger(lumbarAssist.raiseMs) || lumbarAssist.raiseMs < 0 || lumbarAssist.raiseMs > 30000 ||
+        (lumbarAssist.raiseMs > 0 && lumbarAssist.raiseMs < 100)))
+      throw new Error('Invalid preset lumbar timing');
     if (active.has(id)) throw new Error('Bed controller is busy');
     active.add(id);
     try {
-      const address = await discover(id);
+      const address = await discover(id, { signal });
+      if (signal?.aborted) throw new Error('Preset lumbar assist cancelled');
+      if (lumbarAssist) {
+        // Finish timed lumbar movement before the native head/feet routine begins.
+        await timedLumbar(address, 'down', lumbarAssist.resetMs, { signal });
+        if (signal?.aborted) throw new Error('Preset lumbar assist cancelled');
+        if (lumbarAssist.raiseMs) await timedLumbar(address, 'up', lumbarAssist.raiseMs, { signal });
+        if (signal?.aborted) throw new Error('Preset lumbar assist cancelled');
+        // No status polling or RELEASE after sending the native preset.
+        return await exchange(address, COMMANDS[command].code);
+      }
       if (command === 'massage' || COMMANDS[command].massage) return await setMassage(address, COMMANDS[command].massage);
       const { code, nudge } = COMMANDS[command];
       try {

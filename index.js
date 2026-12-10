@@ -1,7 +1,7 @@
 'use strict';
 
 const { send } = require('./bed');
-const { COMMANDS, enabled } = require('./controls');
+const { COMMANDS, enabled, validLumbarAssist, presetLumbarAssist } = require('./controls');
 
 const PLUGIN = 'homebridge-beautyrest-local';
 const PLATFORM = 'BeautyrestLocal';
@@ -13,7 +13,9 @@ class BeautyrestLocal {
     this.api = api;
     this.cached = new Map();
     this.active = new Set();
+    this.assists = new Map();
     api.on('didFinishLaunching', () => this.registerControls());
+    api.on('shutdown', () => { for (const assist of this.assists.values()) assist.abort.abort(); });
   }
 
   configureAccessory(accessory) {
@@ -26,13 +28,13 @@ class BeautyrestLocal {
     const sides = Array.isArray(config.sides) ? config.sides : [];
     const ids = sides.map(side => String(side?.id ?? '').toLowerCase());
     if (sides.length < 1 || sides.length > 2 || new Set(ids).size !== sides.length ||
-        sides.some((side, index) => !side?.name?.trim?.() || !/^[0-9a-f]{12}$/.test(ids[index]) ||
+        sides.some((side, index) => !side?.name?.trim?.() || !/^[0-9a-f]{12}$/.test(ids[index]) || !validLumbarAssist(side.lumbarAssist) ||
           ['preset1Name', 'preset2Name'].some(key => side[key] !== undefined &&
             (typeof side[key] !== 'string' || side[key].length > 64)) ||
           (side.controls !== undefined && (side.controls === null || typeof side.controls !== 'object' ||
             Array.isArray(side.controls) || Object.entries(side.controls).some(([command, enabled]) =>
               !Object.hasOwn(COMMANDS, command) || typeof enabled !== 'boolean'))))) {
-      log.error('Check side names, unique 12-character controller IDs, optional preset names (text, up to 64 characters) and control selections (true/false). Existing accessories are retained but unavailable until configuration is corrected.');
+      log.error('Check side names, unique 12-character controller IDs, preset labels, control selections and lumbar timings. Enabled lumbar presets require a full-lowering time (0.1–30 seconds) and raise time (0–30 seconds). Existing accessories are retained but unavailable until configuration is corrected.');
       return;
     }
 
@@ -62,14 +64,38 @@ class BeautyrestLocal {
           api.updatePlatformAccessories([accessory]);
         }
         const on = service.getCharacteristic(Characteristic.On);
-        on.onGet(() => false);
+        const lumbarAssist = presetLumbarAssist(side, command);
+        on.onGet(() => this.assists.get(id)?.command === command);
         on.updateValue(false);
         on.onSet(async value => {
-          if (!value) return;
+          if (!value) {
+            const running = this.assists.get(id);
+            if (running?.command === command) { running.abort.abort(); await running.task; }
+            return;
+          }
           if (this.active.has(id)) {
             throw new api.hap.HapStatusError(api.hap.HAPStatus.RESOURCE_BUSY);
           }
           this.active.add(id);
+          if (lumbarAssist) {
+            const running = { command, abort: new AbortController(), task: undefined };
+            this.assists.set(id, running);
+            // HomeKit writes must return promptly; On represents this software task,
+            // not physical bed position. Off cancels the timed lumbar steps.
+            running.task = Promise.resolve().then(async () => {
+              try {
+                await send(id, command, { lumbarAssist, signal: running.abort.signal });
+                log.info(name + ': lumbar assist completed and saved-position request sent.');
+              } catch {
+                log.warn(name + (running.abort.signal.aborted ? ': lumbar assist cancelled.' : ': lumbar assist failed; remaining steps aborted. Check power and local networking.'));
+              } finally {
+                this.assists.delete(id);
+                on.updateValue(false);
+                setTimeout(() => this.active.delete(id), 450).unref();
+              }
+            });
+            return;
+          }
           try {
             await send(id, command);
             log.info(name + ' sent to the local bed controller.');

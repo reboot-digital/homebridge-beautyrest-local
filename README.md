@@ -23,6 +23,12 @@ Built and maintained by **RebootDigital**. This is an independent community proj
 
 Want a **Reading** or **Lounge** button? [Save the position with the physical remote](#set-your-saved-positions), then give its Position 1 or Position 2 control a matching name in plugin settings. To reduce clutter, see [Keep Apple Home uncluttered](#keep-apple-home-uncluttered).
 
+## New in 1.7.0
+
+Add **optional experimental lumbar support to saved positions**. For bases whose memory buttons do not retain lumbar position, calibrate each side and choose a raise duration for Position 1 and/or Position 2. The plugin adjusts lumbar first, then recalls the saved head/feet position. It is disabled by default and preserves your existing Apple Home buttons. Follow the [step-by-step setup](#optional-experimental-lumbar-support-for-saved-positions).
+
+Lumbar timing is approximate, not a measured percentage. On the pictured remote, save head/feet by holding I or II until the lights at the top cycle, then release. Discovery queries now refresh within the existing timeout without replaying bed commands.
+
 ## New in 1.6.0
 
 - Optional combined and separate-zone massage actions, including intensity steps.
@@ -41,7 +47,7 @@ Control each side from Apple Home. Side names are customizable; Apple Home may s
   <img src="https://raw.githubusercontent.com/reboot-digital/homebridge-beautyrest-local/main/docs/images/apple-home-other-side.png" alt="Apple Home momentary switches for the second bed side" width="320">
 </p>
 
-**Every tile is a button, not a status indicator.** Switches return to Off after a command. Off does not mean that the bed is flat, its light is off, or massage is stopped.
+**Tiles do not report physical bed position.** Standard controls return to Off after a command. Optional experimental [preset lumbar assist](#optional-experimental-lumbar-support-for-saved-positions) keeps its preset switch On during the software sequence so turning it Off can cancel remaining lumbar steps. Off does not mean that the bed is flat, its light is off, or all physical movement has stopped.
 
 ### Physical remote reference
 
@@ -97,7 +103,7 @@ If a broad search finds no results, use the full package name above.
 On the Homebridge host, use your installation’s normal permissions:
 
 ```sh
-npm install -g homebridge-beautyrest-local@1.6.0
+npm install -g homebridge-beautyrest-local@1.7.0
 ```
 
 ### Manual download
@@ -105,7 +111,7 @@ npm install -g homebridge-beautyrest-local@1.6.0
 Download the `.tgz` package from [Releases](https://github.com/reboot-digital/homebridge-beautyrest-local/releases), then install it on the Homebridge host:
 
 ```sh
-npm install -g ./homebridge-beautyrest-local-1.6.0.tgz
+npm install -g ./homebridge-beautyrest-local-1.7.0.tgz
 ```
 
 Configure and restart Homebridge. Install only one copy of the plugin.
@@ -175,11 +181,43 @@ For the **pictured Beautyrest Black Luxury remote with I and II buttons**, the m
 
 1. Follow [Testing safely](#testing-safely), and use the remote paired to the intended base.
 2. Use the remote’s head and foot arrows to reach the position you want to store.
-3. Hold **I for 7 seconds**, then release, to save **Position 1**. Use **II for 7 seconds** to save **Position 2** instead. **Saving replaces that button’s previous position.**
+3. Press and hold **I** to save **Position 1**, or **II** to save **Position 2**, **until the lights at the top of the remote cycle**, then release. This light-cycle confirmation was reported by the owner of the pictured remote; the manufacturer’s manual specifies approximately 7 seconds. **Saving replaces that button’s previous position.**
 4. With the area clear, move to another position, then briefly press the same I or II button to check recall with the remote first.
 5. In Apple Home, turn on that side’s **Position 1** or **Position 2** switch once to check it recalls the same position. If you set custom labels, these may have names such as **My Side Reading**.
 
 For independently controlled split bases, repeat separately with each base’s own remote and check each side. The plugin recalls **I → Position 1** and **II → Position 2**; renaming a button does not change its stored position. No HomeKit re-pairing is needed when changing a saved position. Do not use a factory-reset procedure to save presets.
+
+### Optional experimental lumbar support for saved positions
+
+On the tested bed, the physical **I/II memory buttons do not retain lumbar position**. This optional feature adds an approximate lumbar adjustment to the existing Position 1 or Position 2 control. It is **disabled by default**, preserves those accessories’ identities, and does not overwrite the remote’s saved head/feet positions. Each side and preset has its own opt-in setting.
+
+Follow [Testing safely](#testing-safely): clear the area, keep the remote available, and turn massage off. Then open plugin settings, choose the intended side, and find **Optional experimental lumbar support for saved positions**.
+
+1. **Save your head and feet position.** Move them where you want with the physical remote. Hold **I / Position 1** or **II / Position 2** until the lights at the top of the remote cycle, then release to save. This was confirmed on the pictured remote; [follow your base’s instructions](#set-your-saved-positions) if its remote differs.
+2. **Measure full lowering time.** Use the remote and a stopwatch to lower lumbar from fully raised to fully lowered, then release. Enter the elapsed seconds plus a small margin in **Full lowering time (seconds)**. Measure your own base; do not copy another model’s value.
+3. **Measure your preferred lumbar setting.** Start fully lowered. Time a raise to the support level you want, then release. Enter those seconds in **Position 1 raise time (seconds)**.
+4. **Enable Position 1 lumbar assist.** To set up Position 2 as well, repeat step 3 from fully lowered, enter **Position 2 raise time (seconds)**, and enable Position 2. A raise time of zero leaves lumbar fully lowered.
+5. **Save, restart, and test.** Save the settings and restart Homebridge. With the area clear and remote ready, press the existing Position 1 or 2 button in Apple Home. Repeat calibration separately for another bed side.
+
+The sequence is **lower lumbar fully → raise lumbar for the selected time → recall the native head/feet preset**. Lumbar goes first so no Stop/Release status request interrupts the native preset. Each activation starts from the bottom instead of trusting an estimate after remote adjustments. Timing remains approximate: there is no verified lumbar-position or endpoint feedback.
+
+Example for the physically tested **My Side** only: full upward travel was measured at 9.28 seconds and downward travel at 8.97 seconds. A 9.5-second lowering followed by a 4.6-second raise gave owner-confirmed stronger, approximately halfway support. **4.6 seconds is not a measured 50% position.** Other bases, load conditions and preferred support levels require their own calibration.
+
+```json
+"lumbarAssist": {
+  "resetSeconds": 9.5,
+  "preset1": { "enabled": true, "raiseSeconds": 4.6 },
+  "preset2": { "enabled": false }
+}
+```
+
+Add this optional object to the relevant side entry. When omitted or disabled, the preset continues to send only its original native recall command. Each movement is bounded to 30 seconds; use only the measured time needed on your base.
+
+During enabled lumbar assist, the existing preset switch stays **On while the software sequence is active**; HomeKit acknowledges the request promptly. Turn that same switch **Off to cancel the remaining timed steps**. Other same-side commands are rejected while it is busy. The switch returns Off after the native preset request is sent, which does not confirm the head/feet have finished moving. Use the physical remote for native preset movement. Remote actions do not cancel the plugin’s queued lumbar steps; avoid mixing controls during a sequence. Do not run unattended or repeating movement automations.
+
+An error aborts the remaining sequence without replaying movement. The plugin attempts a fresh Release after a failed or cancelled lumbar hold, but a broken network can prevent delivery. Background failures appear in Homebridge logs; they cannot retroactively reject the initial HomeKit request. Cancelling during discovery sends no movement. Settings, discovery and startup never move the bed automatically.
+
+Supervised owner confirmation on **My Side only**, 2026-12-10: three 2-second raises from fully lowered felt consistent; a full timed lowering worked; lumbar-first/native-Position-1-last worked with 2-second and 4.6-second raises (the 2-second sequence was started from Flat), with correct head/feet pose, stopped movement and Other Side unchanged. Position 2, Other Side, long-term accuracy and cancellation on physical hardware remain unverified. The installed 1.6.0 plugin was not changed by those tests.
 
 ### Choose which controls appear
 
@@ -255,7 +293,7 @@ These display preferences are set in Apple Home; the plugin cannot choose their 
 | Massage Toggle | Reads both motors; starts both if both are off, otherwise attempts to turn both off. |
 | Massage Timer Cycle | Advances the controller’s built-in massage timer, like the remote’s timer button. It does not select a known duration from HomeKit. |
 
-Manual adjustments use a **650 ms nudge** followed by RELEASE. This is not hold-to-move control. The plugin rejects overlapping commands to the same side; wait for the button to reset before pressing another. Different sides can operate independently.
+Manual adjustments use a **650 ms nudge** followed by RELEASE. This is not hold-to-move control. The plugin rejects overlapping commands to the same side; wait for the button to reset before pressing another. Different sides can operate independently. Optional experimental preset lumbar assist uses the separately calibrated timed sequence described above.
 
 Position and Flat/Zero G commands ask the base to run its own movement routine. There is no position percentage, motion sensor, obstruction detection, or separate emergency-stop accessory. Keep the normal remote available. A network failure can prevent delivery of RELEASE; the plugin attempts a fresh stop connection after a failed manual adjustment, but cannot guarantee a stop over a broken network.
 
@@ -263,7 +301,7 @@ Position and Flat/Zero G commands ask the base to run its own movement routine. 
 
 Because the controls are switches, Siri requests take the form **“Turn on My Side Flat.”** For a more natural phrase, create an Apple Home scene called **Bed Flat** that turns on the desired Flat switch(es), then say **“Set Bed Flat.”**
 
-Use explicit positions for predictable scenes. The original light and Massage Toggle controls are toggles: repeating a scene containing them can reverse the previous result. Massage Timer Cycle also advances a selection, so it is best used as a button; HomeKit does not show the selected timer duration. For predictable massage scenes, enable the optional Massage On/Off actions and turn on the appropriate action switch. Turning any action switch Off does not send a bed command. Avoid unattended or repeating movement automations.
+Use explicit positions for predictable scenes. The original light and Massage Toggle controls are toggles: repeating a scene containing them can reverse the previous result. Massage Timer Cycle also advances a selection, so it is best used as a button; HomeKit does not show the selected timer duration. For predictable massage scenes, enable the optional Massage On/Off actions and turn on the appropriate action switch. Turning a standard action switch Off does not send a bed command; turning an assisted preset Off can cancel its active software sequence. Avoid unattended or repeating movement automations.
 
 ## Troubleshooting
 

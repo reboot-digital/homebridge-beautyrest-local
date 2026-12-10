@@ -34,3 +34,14 @@ test('empty, failed and cancelled discovery clean resources without exposing pri
     assert.deepEqual(f.calls, { started: 1, stopped: 1, destroyed: 1 });
   }
 });
+
+test('settings discovery accepts refreshed advertisements within its original deadline and cleans timer', async () => {
+  const { EventEmitter }=require('node:events'); let updates=0, stopped=0, destroyed=0;
+  class BonjourClass {
+    find() { const browser=new EventEmitter(); browser.stop=()=>stopped++; browser.update=()=>{ updates++; if(updates===2)browser.emit('txt-update',advertisement('aabbccddeeff')); }; return browser; }
+    destroy(){ destroyed++; }
+  }
+  const found=await createScanner({BonjourClass,durationMs:25,refreshMs:5}).scan();
+  assert.deepEqual(found,[{id:'aabbccddeeff'}]); assert.equal(stopped,1);assert.equal(destroyed,1);
+  const count=updates; await new Promise(r=>setTimeout(r,20));assert.equal(updates,count);
+});

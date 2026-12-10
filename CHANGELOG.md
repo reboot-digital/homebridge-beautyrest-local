@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.0 — 2026-12-10
+
+- Add optional experimental lumbar support to the existing Position 1/2 controls, disabled by default. Each side has a measured lowering duration and independent preset raise durations. Existing accessory identities and native presets are preserved.
+- Sequence bounded lumbar lowering and raising before the native preset so no status/Release command interrupts its head/feet movement. Keep assisted switches On during the software task, acknowledge HomeKit writes promptly, and support Off cancellation and shutdown cancellation without replaying uncertain movement.
+- Explain calibration in settings and the README, using seconds rather than unverified percentages. Owner-confirmed on My Side only: lumbar-first/Position-1-last at 2-second and 4.6-second raises; Position 2, Other Side and physical cancellation remain unverified.
+- Refresh mDNS queries within the existing discovery deadline and accept later TXT/SRV updates. Discovery retries never replay controller commands.
+
 ## 1.6.0 — 2026-11-29
 
 - Add an explicit discovery/TCP connection check with no command frames and per-side results.

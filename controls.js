@@ -29,4 +29,24 @@ const COMMANDS = Object.freeze({
   footMassageDown: { name: 'Foot Massage Decrease', optional: true, massage: { zone: 'foot', target: 'down' } },
 });
 function enabled(side, command) { return side.controls?.[command] ?? !COMMANDS[command].optional; }
-module.exports = { COMMANDS, enabled };
+function validLumbarAssist(value) {
+  const object = item => item !== null && typeof item === 'object' && !Array.isArray(item);
+  const seconds = (item, minimum) => typeof item === 'number' && Number.isFinite(item) && item >= minimum && item <= 30;
+  if (value === undefined) return true;
+  if (!object(value) || Object.keys(value).some(key => !['resetSeconds', 'preset1', 'preset2'].includes(key)) ||
+      (value.resetSeconds !== undefined && !seconds(value.resetSeconds, 0.1))) return false;
+  for (const key of ['preset1', 'preset2']) {
+    const preset = value[key];
+    if (preset === undefined) continue;
+    if (!object(preset) || Object.keys(preset).some(key => !['enabled', 'raiseSeconds'].includes(key)) ||
+        (preset.enabled !== undefined && typeof preset.enabled !== 'boolean') ||
+        (preset.raiseSeconds !== undefined && (!seconds(preset.raiseSeconds, 0) || (preset.raiseSeconds > 0 && preset.raiseSeconds < 0.1))) ||
+        (preset.enabled === true && (!seconds(value.resetSeconds, 0.1) || !seconds(preset.raiseSeconds, 0)))) return false;
+  }
+  return true;
+}
+function presetLumbarAssist(side, command) {
+  if (!['preset1', 'preset2'].includes(command) || side.lumbarAssist?.[command]?.enabled !== true) return undefined;
+  return { resetMs: Math.round(side.lumbarAssist.resetSeconds * 1000), raiseMs: Math.round(side.lumbarAssist[command].raiseSeconds * 1000) };
+}
+module.exports = { COMMANDS, enabled, validLumbarAssist, presetLumbarAssist };

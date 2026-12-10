@@ -7,6 +7,7 @@ async function initialize() {
   let detected = [], busy = false, form, schema;
   let pendingFormUpdate = Promise.resolve();
   let checks = [], checkedIds = '';
+  let calibrationSignature;
   const checkButton = document.getElementById('check-connections');
   const supportButton = document.getElementById('support');
   const connectionResults = document.getElementById('connection-results');
@@ -91,6 +92,26 @@ async function initialize() {
   });
   function message(text) { status.textContent = text; }
 
+  async function validateLumbar(sides) {
+    const payload = { sides: sides.map(side => ({ lumbarAssist: side?.lumbarAssist })) };
+    const signature = JSON.stringify(payload);
+    if (signature === calibrationSignature) return;
+    const note = document.getElementById('lumbar-validation');
+    try {
+      const result = await hb.request('/validate-lumbar', payload);
+      if (result?.valid === true) {
+        note.textContent = ''; hb.enableSaveButton();
+      } else {
+        note.textContent = 'Complete lumbar calibration before saving: enter a full-lowering time and a raise time for each enabled preset. Use 0 to leave lumbar lowered, or 0.1–30 seconds to raise it. Lowering time must be 0.1–30 seconds.';
+        hb.disableSaveButton();
+      }
+      calibrationSignature = signature;
+    } catch {
+      note.textContent = 'Could not check lumbar settings. Close and reopen settings before saving.';
+      hb.disableSaveButton();
+    }
+  }
+
   function showSettings(config) {
     form?.end();
     form = hb.createForm(schema, config);
@@ -107,6 +128,7 @@ async function initialize() {
   async function render() {
     const configs = await hb.getPluginConfig();
     const sides = Array.isArray(configs[0]?.sides) ? configs[0].sides : [];
+    await validateLumbar(sides);
     preview(sides);
     if (checkedIds && checkedIds !== sideSignature(sides)) { checks = []; checkedIds = ''; connectionResults.textContent = 'Settings changed. Run Check connections again for the current controller IDs.'; }
     for (const element of [report, document.getElementById('report-label'), document.getElementById('copy-report')]) element.hidden = true;

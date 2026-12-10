@@ -2,7 +2,7 @@
   "pluginAlias": "BeautyrestLocal",
   "pluginType": "platform",
   "singular": true,
-  "headerDisplay": "14 standard momentary controls remain enabled by default. Additional massage actions are optional and need supervised testing. Off is not physical bed state.",
+  "headerDisplay": "14 standard controls remain enabled by default. Massage actions and experimental preset lumbar assist are optional. Calibrate and supervise lumbar assist; Off is not physical bed state.",
   "schema": {
     "type": "object",
     "properties": {
@@ -172,6 +172,123 @@
                   "default": false
                 }
               }
+            },
+            "lumbarAssist": {
+              "title": "Optional experimental lumbar support for saved positions",
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Optional experimental feature for beds whose memory buttons do not save lumbar position. Adds a timed lumbar adjustment to Position 1 or 2 in Apple Home. Off by default. Follow the numbered setup guide above.",
+              "properties": {
+                "resetSeconds": {
+                  "title": "Full lowering time (seconds)",
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 30,
+                  "description": "Time a full lumbar lowering on this side, then allow a small margin. Required when lumbar assist is enabled. Use your own measurement; do not copy another bed\u2019s setting."
+                },
+                "preset1": {
+                  "title": "Position 1 lumbar assist",
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "enabled": {
+                      "title": "Enable lumbar assist for Position 1",
+                      "type": "boolean",
+                      "default": false
+                    },
+                    "raiseSeconds": {
+                      "title": "Position 1 raise time (seconds)",
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 30,
+                      "description": "Starting fully lowered, time a raise to your preferred support level. Enter seconds, not a percentage. Use 0 to leave lumbar lowered, or at least 0.1 seconds to raise it."
+                    }
+                  }
+                },
+                "preset2": {
+                  "title": "Position 2 lumbar assist",
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "enabled": {
+                      "title": "Enable lumbar assist for Position 2",
+                      "type": "boolean",
+                      "default": false
+                    },
+                    "raiseSeconds": {
+                      "title": "Position 2 raise time (seconds)",
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 30,
+                      "description": "Starting fully lowered, time a raise to your preferred support level. Enter seconds, not a percentage. Use 0 to leave lumbar lowered, or at least 0.1 seconds to raise it."
+                    }
+                  }
+                }
+              },
+              "allOf": [
+                {
+                  "if": {
+                    "required": [
+                      "preset1"
+                    ],
+                    "properties": {
+                      "preset1": {
+                        "required": [
+                          "enabled"
+                        ],
+                        "properties": {
+                          "enabled": {
+                            "const": true
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "then": {
+                    "required": [
+                      "resetSeconds"
+                    ],
+                    "properties": {
+                      "preset1": {
+                        "required": [
+                          "raiseSeconds"
+                        ]
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "required": [
+                      "preset2"
+                    ],
+                    "properties": {
+                      "preset2": {
+                        "required": [
+                          "enabled"
+                        ],
+                        "properties": {
+                          "enabled": {
+                            "const": true
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "then": {
+                    "required": [
+                      "resetSeconds"
+                    ],
+                    "properties": {
+                      "preset2": {
+                        "required": [
+                          "raiseSeconds"
+                        ]
+                      }
+                    }
+                  }
+                }
+              ]
             }
           },
           "required": [

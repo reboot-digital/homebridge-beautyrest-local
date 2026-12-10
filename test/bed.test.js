@@ -145,6 +145,57 @@ test('invalid ID and unknown commands do not start discovery', async () => {
   await assert.rejects(client.send(ID, '__proto__'), /Unknown/);
   assert.equal(touched, false);
 });
+
+test('assisted preset completes lumbar down and up before one native preset, with no trailing stop', async t => {
+  const { client, frames } = await controller(t, socket => socket.write(status()));
+  await client.send(ID, 'preset1', { lumbarAssist: { resetMs: 100, raiseMs: 100 } });
+  assert.deepEqual(frames.map(f => f.code), [0x80, 0, 0x40, 0, COMMANDS.preset1.code]);
+  assert.ok(frames[1].time - frames[0].time >= 85);
+  assert.ok(frames[3].time - frames[2].time >= 85);
+  await new Promise(resolve => setTimeout(resolve, 100));
+  assert.equal(frames.at(-1).code, COMMANDS.preset1.code);
+});
+test('zero raise requests fully lowered lumbar then preset2; invalid timings send nothing', async t => {
+  const { client, frames } = await controller(t, socket => socket.write(status()));
+  await client.send(ID, 'preset2', { lumbarAssist: { resetMs: 100, raiseMs: 0 } });
+  assert.deepEqual(frames.map(f => f.code), [0x80, 0, COMMANDS.preset2.code]);
+  for (const lumbarAssist of [{ resetMs: 0, raiseMs: 100 }, { resetMs: 100, raiseMs: 50 }, { resetMs: 100, raiseMs: NaN }, { resetMs: 30001, raiseMs: 0 }]) {
+    await assert.rejects(client.send(ID, 'preset1', { lumbarAssist }));
+  }
+  await assert.rejects(client.send(ID, 'flat', { lumbarAssist: { resetMs: 100, raiseMs: 0 } }));
+  assert.equal(frames.length, 3);
+});
+test('lost lumbar reply aborts the rest of the sequence without preset or movement replay', async t => {
+  const { client, frames } = await controller(t, (socket, code) => code ? socket.destroy() : socket.write(status()));
+  await assert.rejects(client.send(ID, 'preset1', { lumbarAssist: { resetMs: 100, raiseMs: 100 } }));
+  assert.deepEqual(frames.map(f => f.code), [0x80, 0]);
+});
+test('cancelled lumbar sequence releases the motor and never sends the preset', async t => {
+  const abort = new AbortController();
+  const { client, frames } = await controller(t, (socket, code) => {
+    socket.write(status()); if (code === 0x80) setTimeout(() => abort.abort(), 20);
+  });
+  await assert.rejects(client.send(ID, 'preset1', { lumbarAssist: { resetMs: 500, raiseMs: 100 }, signal: abort.signal }));
+  assert.deepEqual(frames.map(f => f.code), [0x80, 0]);
+});
+test('discovery cancellation stops before any connection and requery can recover a missed advertisement', async () => {
+  const { EventEmitter } = require('node:events'); let updates = 0, stopped = 0;
+  class BonjourClass {
+    find(options, callback) {
+      const browser = new EventEmitter();
+      browser.stop = () => stopped++;
+      browser.update = () => { updates++; if (updates === 2) callback(service()); };
+      return browser;
+    }
+    destroy() {}
+  }
+  const client = createClient({ BonjourClass, discoveryRefreshMs: 5, discoveryMs: 100 });
+  assert.equal(await client.discover(ID), '127.0.0.1'); assert.equal(updates, 2); assert.equal(stopped, 1);
+  await new Promise(resolve => setTimeout(resolve, 20)); assert.equal(updates, 2);
+  const abort = new AbortController();
+  const pending = createClient({ ...discovery([]), connect() { throw new Error('Must not connect'); } }).send(ID, 'preset1', { lumbarAssist: { resetMs: 100, raiseMs: 100 }, signal: abort.signal });
+  abort.abort(); await assert.rejects(pending, /cancelled/);
+});
 test('massage toggles both motors on then drains up to six intensity steps to zero', async t => {
   let head = 0, foot = 0;
   const { client } = await controller(t, (socket, code) => {
